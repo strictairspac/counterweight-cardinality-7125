@@ -43,6 +43,30 @@ docker compose up -d --build --wait
 
 选用「counterweights-2411-calibration.json」对应的演示资料，保存一份复演资料，再以默认参数 2 提交。worker 保存结果摘要、业务明细和 SHA-256。复核员登录后在「复检容量证明」签署。
 
+## 供货报号与末号交接
+
+供货方可以乱序分次报送待查配重；同一物件后续可用更大的报号补报或覆盖档位。每个批次的报号从 1 开始：
+
+- `POST /batches/{batch}/reports` 受理一条、数组或 `{"reports": [...]}` 报号；相同 `(batch, number)` 且内容一致的重试返回 `duplicate`，不会重复记件。
+- 同号但内容不同返回 `409/conflict`，冲突号在核对前不能出交接号；不同批次互不阻塞。
+- `GET /batches/{batch}?end=N` 预览末号 `N` 以内的交接状态。缺少 `1..N` 中任何号码时 `ready=false` 并给出 `missing`；大于 `N` 的号码照收并列入 `future_numbers`，但不进入本次快照。
+- 补齐后 `POST /supplier-reports/{batch}/issue?end=N` 保存交接快照和 SHA-256。末号以内按物件选取号码最大的记录，缺少的档位字段从更早记录补齐，再汇总成 `inspection` 档位单元。
+
+资料 JSON 也可直接携带 `reports` 与 `end`：
+
+```json
+{
+  "reports": [
+    {"number": 1, "piece": "CP-01", "mass": "轻档", "slot": "紧槽"},
+    {"number": 3, "piece": "CP-01", "slot": "宽槽"},
+    {"number": 2, "piece": "CP-02", "mass": "重档", "slot": "宽槽"}
+  ],
+  "end": 3
+}
+```
+
+这种资料仍使用原有 `calibration` 与 `checks` 字段；后端会把报号快照整理成待查档位计数，再执行实测 COUNT 与两种估算。完成结果顶层、指标和摘要均注明 `末号`。资料页也提供「供货报号与末号交接」操作区。
+
 ## 开发说明
 
 | 部分 | 实现 |

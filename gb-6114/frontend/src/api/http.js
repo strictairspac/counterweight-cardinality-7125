@@ -12,8 +12,11 @@ export async function request(path, {method = "GET", data, raw = false, signal} 
     clearSession();
     window.dispatchEvent(new Event("sessionchange"));
   }
-  const detail = Array.isArray(error.detail)
+  let detail = Array.isArray(error.detail)
     ? error.detail.map(entry => entry.msg).join("；")
     : error.detail;
+  if (detail && typeof detail === "object") {
+    detail = detail.message || detail.error || JSON.stringify(detail);
+  }
   throw new Error(detail || `请求失败（${response.status}）`);
 }
